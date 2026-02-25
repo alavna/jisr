@@ -254,7 +254,7 @@ export const openaiCompatibleAdapter: ProviderAdapter = {
       json_schema: {
         name: 'response',
         strict: true,
-        schema: jsonSchema,
+        schema: addAdditionalPropertiesFalse(jsonSchema),
       },
     }
   },
@@ -326,4 +326,23 @@ export const openaiCompatibleAdapter: ProviderAdapter = {
     const contentType = raw.headers.get('content-type') ?? 'audio/mpeg'
     return { audio, contentType }
   },
+}
+
+// OpenAI strict mode requires additionalProperties: false on all object schemas
+function addAdditionalPropertiesFalse(schema: JsonSchema): JsonSchema {
+  if (schema.type !== 'object') return schema
+
+  const result = { ...schema, additionalProperties: false }
+  if (result.properties) {
+    const fixed: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(result.properties)) {
+      if (typeof value === 'object' && value !== null && (value as JsonSchema).type === 'object') {
+        fixed[key] = addAdditionalPropertiesFalse(value as JsonSchema)
+      } else {
+        fixed[key] = value
+      }
+    }
+    result.properties = fixed
+  }
+  return result
 }

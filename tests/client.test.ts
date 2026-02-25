@@ -90,7 +90,7 @@ describe('createJisr', () => {
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
     expect(body.response_format).toBeDefined()
     expect(body.response_format.type).toBe('json_schema')
-    expect(body.response_format.json_schema.schema).toEqual(schema)
+    expect(body.response_format.json_schema.schema).toEqual({ ...schema, additionalProperties: false })
   })
 
   it('chat with temperature and maxTokens', async () => {

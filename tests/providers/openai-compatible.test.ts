@@ -138,7 +138,7 @@ describe('transformChatRequest', () => {
       json_schema: {
         name: 'response',
         strict: true,
-        schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+        schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
       },
     })
   })
@@ -493,7 +493,7 @@ describe('transformSchema', () => {
       json_schema: {
         name: 'response',
         strict: true,
-        schema,
+        schema: { ...schema, additionalProperties: false },
       },
     })
   })

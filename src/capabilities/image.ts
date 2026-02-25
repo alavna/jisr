@@ -54,5 +54,5 @@ function getProviderConfig(prefix: string, config: JisrConfig, baseUrl: string):
   const providers = config.providers ?? {}
   const providerEntry = (providers as Record<string, ProviderConfig | undefined>)[prefix]
   const apiKey = resolveApiKey(prefix, providerEntry?.apiKey, config.envResolver)
-  return { ...providerEntry, apiKey, baseUrl: providerEntry?.baseUrl ?? baseUrl }
+  return { ...providerEntry, apiKey, baseUrl: providerEntry?.baseUrl ?? (baseUrl || undefined) }
 }

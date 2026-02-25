@@ -35,6 +35,10 @@ export async function createJisrStream(
         fullContent += chunk.content
         yield chunk
       } else if (chunk.type === 'done') {
+        if (chunk.content) {
+          if (!ttft) ttft = Date.now() - startedAt
+          fullContent += chunk.content
+        }
         if (chunk.finishReason) finalFinishReason = chunk.finishReason
         if (chunk.usage) finalUsage = chunk.usage
         yield chunk
