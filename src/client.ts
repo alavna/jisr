@@ -5,6 +5,8 @@ import { anthropicAdapter } from './providers/anthropic.js'
 import { geminiAdapter } from './providers/gemini.js'
 import { bedrockAdapter } from './providers/bedrock.js'
 import { executeChat, executeStream } from './capabilities/chat.js'
+import { executeImageGeneration } from './capabilities/image.js'
+import { executeSpeech } from './capabilities/speech.js'
 import { UsageTracker } from './tracking.js'
 import type {
   JisrConfig, Message, ChatParams, JisrResponse, JisrStream,
@@ -63,14 +65,28 @@ export function createJisr(config: JisrConfig = {}): Jisr {
       return jisrStream
     },
 
-    async generateImage(_model, _params) {
-      // Will be implemented in Task 16
-      throw new Error('Image generation not yet implemented')
+    async generateImage(model, params) {
+      const response = await executeImageGeneration(model, params, config, config.retry)
+      tracker.record({
+        provider: response.provider,
+        model: response.model,
+        cost: response.cost,
+        usage: response.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        timing: response.timing,
+      })
+      return response
     },
 
-    async speak(_model, _params) {
-      // Will be implemented in Task 17
-      throw new Error('Speech generation not yet implemented')
+    async speak(model, params) {
+      const response = await executeSpeech(model, params, config, config.retry)
+      tracker.record({
+        provider: response.provider,
+        model: response.model,
+        cost: response.cost,
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        timing: response.timing,
+      })
+      return response
     },
 
     getUsage() {

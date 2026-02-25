@@ -215,18 +215,32 @@ describe('createJisr', () => {
     ).rejects.toThrow(AuthenticationError)
   })
 
-  it('generateImage throws not implemented', async () => {
-    const jisr = createJisr()
-    await expect(
-      jisr.generateImage('openai/dall-e-3', { prompt: 'a cat' })
-    ).rejects.toThrow('Image generation not yet implemented')
+  it('generateImage calls provider and returns response', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      data: [{ b64_json: 'abc123' }],
+    }), { status: 200 }))
+
+    const jisr = createJisr({ providers: { openai: { apiKey: 'sk-test' } } })
+    const response = await jisr.generateImage('openai/gpt-image-1', { prompt: 'a cat' })
+
+    expect(response.images).toHaveLength(1)
+    expect(response.images[0].base64).toBe('abc123')
+    expect(response.provider).toBe('openai')
   })
 
-  it('speak throws not implemented', async () => {
-    const jisr = createJisr()
-    await expect(
-      jisr.speak('openai/tts-1', { input: 'hello' })
-    ).rejects.toThrow('Speech generation not yet implemented')
+  it('speak calls provider and returns audio response', async () => {
+    const audioData = new Uint8Array([0x00]).buffer
+    fetchMock.mockResolvedValue(new Response(audioData, {
+      status: 200,
+      headers: { 'content-type': 'audio/mpeg' },
+    }))
+
+    const jisr = createJisr({ providers: { openai: { apiKey: 'sk-test' } } })
+    const response = await jisr.speak('openai/tts-1', { input: 'hello' })
+
+    expect(response.audio).toBeInstanceOf(ArrayBuffer)
+    expect(response.contentType).toBe('audio/mpeg')
+    expect(response.provider).toBe('openai')
   })
 
   it('routes anthropic models correctly', async () => {
