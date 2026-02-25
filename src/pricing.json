@@ -1,4 +1,39 @@
 {
+  "openai/gpt-5.2": {
+    "inputCostPerMToken": 1.75,
+    "outputCostPerMToken": 14.0,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 100000,
+    "capabilities": ["chat", "vision"]
+  },
+  "openai/gpt-5.2-pro": {
+    "inputCostPerMToken": 21.0,
+    "outputCostPerMToken": 168.0,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 100000,
+    "capabilities": ["chat", "vision"]
+  },
+  "openai/gpt-5": {
+    "inputCostPerMToken": 1.25,
+    "outputCostPerMToken": 10.0,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 100000,
+    "capabilities": ["chat", "vision"]
+  },
+  "openai/gpt-5-mini": {
+    "inputCostPerMToken": 0.25,
+    "outputCostPerMToken": 2.0,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 100000,
+    "capabilities": ["chat", "vision"]
+  },
+  "openai/gpt-5-nano": {
+    "inputCostPerMToken": 0.05,
+    "outputCostPerMToken": 0.4,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 100000,
+    "capabilities": ["chat", "vision"]
+  },
   "openai/gpt-4o": {
     "inputCostPerMToken": 2.5,
     "outputCostPerMToken": 10.0,
@@ -34,6 +69,20 @@
     "maxOutputTokens": 32768,
     "capabilities": ["chat", "vision"]
   },
+  "openai/gpt-oss-120b": {
+    "inputCostPerMToken": 0.039,
+    "outputCostPerMToken": 0.19,
+    "maxInputTokens": 128000,
+    "maxOutputTokens": 32768,
+    "capabilities": ["chat"]
+  },
+  "openai/gpt-oss-20b": {
+    "inputCostPerMToken": 0.03,
+    "outputCostPerMToken": 0.14,
+    "maxInputTokens": 128000,
+    "maxOutputTokens": 32768,
+    "capabilities": ["chat"]
+  },
   "openai/o3": {
     "inputCostPerMToken": 2.0,
     "outputCostPerMToken": 8.0,
@@ -48,6 +97,16 @@
     "maxOutputTokens": 100000,
     "capabilities": ["chat", "vision"]
   },
+  "openai/gpt-image-1.5": {
+    "inputCostPerMToken": 5.0,
+    "outputCostPerMToken": 10.0,
+    "capabilities": ["image"],
+    "imagePricing": {
+      "low": { "1024x1024": 0.009, "1024x1536": 0.013, "1536x1024": 0.013 },
+      "medium": { "1024x1024": 0.034, "1024x1536": 0.05, "1536x1024": 0.05 },
+      "high": { "1024x1024": 0.133, "1024x1536": 0.2, "1536x1024": 0.2 }
+    }
+  },
   "openai/gpt-image-1": {
     "inputCostPerMToken": 0,
     "outputCostPerMToken": 0,
@@ -56,6 +115,16 @@
       "low": { "1024x1024": 0.011, "1024x1536": 0.016, "1536x1024": 0.016 },
       "medium": { "1024x1024": 0.042, "1024x1536": 0.063, "1536x1024": 0.063 },
       "high": { "1024x1024": 0.167, "1024x1536": 0.25, "1536x1024": 0.25 }
+    }
+  },
+  "openai/gpt-image-1-mini": {
+    "inputCostPerMToken": 2.5,
+    "outputCostPerMToken": 8.0,
+    "capabilities": ["image"],
+    "imagePricing": {
+      "low": { "1024x1024": 0.005, "1024x1536": 0.006, "1536x1024": 0.006 },
+      "medium": { "1024x1024": 0.011, "1024x1536": 0.015, "1536x1024": 0.015 },
+      "high": { "1024x1024": 0.036, "1024x1536": 0.052, "1536x1024": 0.052 }
     }
   },
   "openai/tts-1": {
@@ -76,11 +145,25 @@
     "capabilities": ["speech"],
     "speechCostPer1MChars": 0.6
   },
+  "anthropic/claude-opus-4-6": {
+    "inputCostPerMToken": 5.0,
+    "outputCostPerMToken": 25.0,
+    "maxInputTokens": 200000,
+    "maxOutputTokens": 32000,
+    "capabilities": ["chat", "vision"]
+  },
   "anthropic/claude-opus-4-20250514": {
     "inputCostPerMToken": 15.0,
     "outputCostPerMToken": 75.0,
     "maxInputTokens": 200000,
     "maxOutputTokens": 32000,
+    "capabilities": ["chat", "vision"]
+  },
+  "anthropic/claude-sonnet-4-6": {
+    "inputCostPerMToken": 3.0,
+    "outputCostPerMToken": 15.0,
+    "maxInputTokens": 200000,
+    "maxOutputTokens": 64000,
     "capabilities": ["chat", "vision"]
   },
   "anthropic/claude-sonnet-4-20250514": {
@@ -90,12 +173,48 @@
     "maxOutputTokens": 64000,
     "capabilities": ["chat", "vision"]
   },
+  "anthropic/claude-haiku-4-5": {
+    "inputCostPerMToken": 1.0,
+    "outputCostPerMToken": 5.0,
+    "maxInputTokens": 200000,
+    "maxOutputTokens": 8192,
+    "capabilities": ["chat", "vision"]
+  },
   "anthropic/claude-3-5-haiku-20241022": {
     "inputCostPerMToken": 0.8,
     "outputCostPerMToken": 4.0,
     "maxInputTokens": 200000,
     "maxOutputTokens": 8192,
     "capabilities": ["chat", "vision"]
+  },
+  "gemini/gemini-3.1-pro-preview": {
+    "inputCostPerMToken": 2.0,
+    "outputCostPerMToken": 12.0,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "capabilities": ["chat", "vision"]
+  },
+  "gemini/gemini-3-pro-preview": {
+    "inputCostPerMToken": 2.0,
+    "outputCostPerMToken": 12.0,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "capabilities": ["chat", "vision"]
+  },
+  "gemini/gemini-3-flash-preview": {
+    "inputCostPerMToken": 0.5,
+    "outputCostPerMToken": 3.0,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "capabilities": ["chat", "vision"]
+  },
+  "gemini/gemini-3-pro-image-preview": {
+    "inputCostPerMToken": 2.0,
+    "outputCostPerMToken": 12.0,
+    "capabilities": ["image"],
+    "imagePricing": {
+      "medium": { "1024x1024": 0.134, "1024x1536": 0.24, "1536x1024": 0.24 }
+    }
   },
   "gemini/gemini-2.5-pro": {
     "inputCostPerMToken": 1.25,
@@ -105,11 +224,26 @@
     "capabilities": ["chat", "vision"]
   },
   "gemini/gemini-2.5-flash": {
-    "inputCostPerMToken": 0.15,
-    "outputCostPerMToken": 0.6,
+    "inputCostPerMToken": 0.30,
+    "outputCostPerMToken": 2.50,
     "maxInputTokens": 1048576,
     "maxOutputTokens": 65536,
     "capabilities": ["chat", "vision"]
+  },
+  "gemini/gemini-2.5-flash-lite": {
+    "inputCostPerMToken": 0.10,
+    "outputCostPerMToken": 0.40,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "capabilities": ["chat", "vision"]
+  },
+  "gemini/gemini-2.5-flash-image": {
+    "inputCostPerMToken": 0.30,
+    "outputCostPerMToken": 2.50,
+    "capabilities": ["image"],
+    "imagePricing": {
+      "medium": { "1024x1024": 0.039, "1024x1536": 0.039, "1536x1024": 0.039 }
+    }
   },
   "gemini/gemini-2.0-flash": {
     "inputCostPerMToken": 0.1,
@@ -118,10 +252,17 @@
     "maxOutputTokens": 8192,
     "capabilities": ["chat", "vision"]
   },
+  "gemini/gemini-2.5-pro-preview-tts": {
+    "inputCostPerMToken": 1.0,
+    "outputCostPerMToken": 20.0,
+    "capabilities": ["speech"],
+    "speechCostPer1MChars": 20.0
+  },
   "gemini/gemini-2.5-flash-preview-tts": {
-    "inputCostPerMToken": 0.15,
-    "outputCostPerMToken": 0.6,
-    "capabilities": ["speech"]
+    "inputCostPerMToken": 0.50,
+    "outputCostPerMToken": 10.0,
+    "capabilities": ["speech"],
+    "speechCostPer1MChars": 10.0
   },
   "groq/llama-3.3-70b-versatile": {
     "inputCostPerMToken": 0.59,

@@ -1,6 +1,39 @@
 # jisr
 
-Lightweight TypeScript LLM transport layer. One interface for chat, streaming, structured output, image generation, and text-to-speech across OpenAI, Anthropic, Gemini, Groq, Cerebras, Mistral, OpenRouter, and AWS Bedrock. Includes automatic cost tracking, retry with exponential backoff, and a benchmark CLI. Zero runtime dependencies.
+> **jisr** (Arabic: bridge) — A lightweight TypeScript LLM transport layer. ~2,700 lines of source, zero runtime dependencies, one unified interface for everything.
+
+## Why jisr?
+
+I was using [litellm](https://github.com/BerriAI/litellm) and it's a great project — but it's a large Python library (~100K+ lines) with many dependencies, designed for server-side proxy deployments. For my TypeScript app ([Qawaid](https://github.com/alavna/qawaid)), I needed something much smaller:
+
+- **TypeScript-native** — not a Python proxy sitting between my app and the API
+- **Zero dependencies** — just `fetch()`, works in Node.js, Bun, edge runtimes, and browsers
+- **All capabilities** — chat, streaming, structured output, image generation, and TTS through one interface
+- **Built-in cost tracking** — know exactly what each request costs without a separate billing dashboard
+- **Small enough to read** — the entire source is ~2,700 lines across 22 files. You can read it in an afternoon.
+
+So I extracted the core idea — one interface, multiple providers — and rebuilt it from scratch in TypeScript.
+
+### Size comparison
+
+| | jisr | litellm |
+|---|---|---|
+| Language | TypeScript | Python |
+| Source lines | ~2,700 | ~100,000+ |
+| Runtime deps | 0 | 20+ |
+| Bundle size | ~55 KB | n/a (server) |
+| Files | 22 | 500+ |
+
+## Features
+
+- **8 providers**: OpenAI, Anthropic, Gemini, Groq, Cerebras, Mistral, OpenRouter, AWS Bedrock
+- **5 capabilities**: Chat, streaming, structured output (JSON schema), image generation, text-to-speech
+- **Cost tracking**: Automatic per-request cost calculation with session-level usage summaries
+- **Performance metrics**: Time-to-first-token, tokens/second, total latency on every response
+- **Retry with backoff**: Configurable exponential backoff for rate limits and transient errors
+- **Typed errors**: `RateLimitError`, `AuthenticationError`, `ContextLengthError`, etc. — all with provider and model context
+- **Browser support**: Tree-shaken `jisr/browser` entry point for client-side BYOK use cases
+- **Benchmark CLI**: Compare models side-by-side with `jisr-bench`
 
 ## Install
 
@@ -8,7 +41,7 @@ Lightweight TypeScript LLM transport layer. One interface for chat, streaming, s
 npm install jisr
 ```
 
-Requires Node.js >= 18.
+Requires Node.js >= 18 (uses native `fetch`).
 
 ## Quick Start
 
@@ -17,8 +50,8 @@ import { createJisr } from 'jisr'
 
 const jisr = createJisr()
 
-// Basic chat
-const res = await jisr.chat('openai/gpt-4o', [
+// Chat — just pick a provider/model
+const res = await jisr.chat('openai/gpt-5-nano', [
   { role: 'user', content: 'Explain TCP in one sentence.' }
 ])
 console.log(res.content)
@@ -26,7 +59,7 @@ console.log(res.cost)   // { inputCost, outputCost, totalCost }
 console.log(res.timing) // { ttft, totalMs, tokensPerSecond }
 
 // Streaming
-const stream = await jisr.stream('anthropic/claude-sonnet-4-20250514', [
+const stream = await jisr.stream('anthropic/claude-sonnet-4-6', [
   { role: 'user', content: 'Write a haiku about TypeScript.' }
 ])
 for await (const chunk of stream) {
@@ -35,8 +68,8 @@ for await (const chunk of stream) {
 const final = await stream.finalResponse()
 console.log(final.usage) // { promptTokens, completionTokens, totalTokens }
 
-// Structured output
-const res2 = await jisr.chat('gemini/gemini-2.0-flash', [
+// Structured output — pass a JSON schema, jisr translates to each provider's format
+const res2 = await jisr.chat('gemini/gemini-2.5-flash', [
   { role: 'user', content: 'List 3 planets with their diameter in km.' }
 ], {
   schema: {
@@ -58,48 +91,63 @@ const res2 = await jisr.chat('gemini/gemini-2.0-flash', [
   }
 })
 const data = JSON.parse(res2.content)
+
+// Image generation
+const img = await jisr.generateImage('openai/gpt-image-1-mini', {
+  prompt: 'A cat astronaut on Mars',
+  size: '1024x1024',
+})
+console.log(img.images[0].base64 ? 'Got base64' : img.images[0].url)
+
+// Text-to-speech
+const speech = await jisr.speak('openai/gpt-4o-mini-tts', {
+  input: 'Hello from jisr!',
+  voice: 'nova',
+})
+// speech.audio is an ArrayBuffer, speech.contentType is 'audio/mpeg'
 ```
 
 ## Supported Providers
 
-| Prefix       | Provider    | Adapter           | Env Var(s)                                      |
-|--------------|-------------|-------------------|-------------------------------------------------|
-| `openai`     | OpenAI      | openai-compatible | `JISR_OPENAI_API_KEY`, `OPENAI_API_KEY`         |
-| `anthropic`  | Anthropic   | anthropic         | `JISR_ANTHROPIC_API_KEY`, `ANTHROPIC_API_KEY`   |
-| `gemini`     | Google      | gemini            | `JISR_GEMINI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
-| `groq`       | Groq        | openai-compatible | `JISR_GROQ_API_KEY`, `GROQ_API_KEY`             |
-| `cerebras`   | Cerebras    | openai-compatible | `JISR_CEREBRAS_API_KEY`, `CEREBRAS_API_KEY`     |
-| `mistral`    | Mistral     | openai-compatible | `JISR_MISTRAL_API_KEY`, `MISTRAL_API_KEY`       |
-| `openrouter` | OpenRouter  | openai-compatible | `JISR_OPENROUTER_API_KEY`, `OPENROUTER_API_KEY` |
-| `bedrock`    | AWS Bedrock | bedrock           | AWS SDK credentials                              |
+| Prefix | Provider | Capabilities | Env Var |
+|---|---|---|---|
+| `openai` | OpenAI | chat, stream, schema, image, tts | `OPENAI_API_KEY` |
+| `anthropic` | Anthropic | chat, stream, schema | `ANTHROPIC_API_KEY` |
+| `gemini` | Google Gemini | chat, stream, schema, image, tts | `GEMINI_API_KEY` |
+| `groq` | Groq | chat, stream, schema | `GROQ_API_KEY` |
+| `cerebras` | Cerebras | chat, stream | `CEREBRAS_API_KEY` |
+| `mistral` | Mistral | chat, stream, schema | `MISTRAL_API_KEY` |
+| `openrouter` | OpenRouter | chat, stream, schema | `OPENROUTER_API_KEY` |
+| `bedrock` | AWS Bedrock | chat, stream | AWS SDK credentials |
 
-## Model Routing
+### Model Routing
 
-Models use `provider/model-id` format. The prefix determines which adapter and base URL to use:
+Models use `provider/model-id` format:
 
 ```ts
-'openai/gpt-4o'                    // OpenAI
-'anthropic/claude-sonnet-4-20250514'       // Anthropic
-'gemini/gemini-2.0-flash'          // Google Gemini
-'groq/llama-3.3-70b-versatile'    // Groq
-'cerebras/llama-3.3-70b'          // Cerebras
-'mistral/mistral-large-latest'    // Mistral
-'openrouter/meta-llama/llama-3-70b' // OpenRouter
-'bedrock/anthropic.claude-3-5-sonnet' // AWS Bedrock
+'openai/gpt-5-nano'                       // OpenAI
+'anthropic/claude-haiku-4-5'              // Anthropic
+'gemini/gemini-2.5-flash'                 // Google Gemini
+'groq/llama-3.3-70b-versatile'            // Groq
+'openrouter/deepseek/deepseek-v3.2'       // OpenRouter (nested provider/model)
+'bedrock/anthropic.claude-3-5-sonnet'     // AWS Bedrock
 ```
+
+### API Key Resolution
+
+1. Explicit `apiKey` in config: `providers.openai.apiKey`
+2. Prefixed env var: `JISR_OPENAI_API_KEY`
+3. Standard env var: `OPENAI_API_KEY`
 
 ## Streaming
 
 ```ts
-const stream = await jisr.stream('openai/gpt-4o', [
+const stream = await jisr.stream('openai/gpt-5-nano', [
   { role: 'user', content: 'Tell me a story.' }
 ])
 
-// Iterate over chunks
 for await (const chunk of stream) {
-  if (chunk.type === 'content') {
-    process.stdout.write(chunk.content!)
-  }
+  if (chunk.type === 'content') process.stdout.write(chunk.content!)
 }
 
 // Get final response with usage/cost/timing after stream completes
@@ -114,87 +162,61 @@ Calling `finalResponse()` without iterating first will automatically drain the s
 
 Pass a JSON schema via `schema`. jisr translates it to each provider's native format:
 
-- **OpenAI/Groq/Mistral/OpenRouter**: `response_format.json_schema`
+- **OpenAI/Groq/Mistral/OpenRouter**: `response_format.json_schema` (strict mode with `additionalProperties: false`)
 - **Gemini**: `generationConfig.responseSchema`
 - **Anthropic/Bedrock**: System prompt injection (no native JSON mode)
-
-```ts
-const res = await jisr.chat('openai/gpt-4o', [
-  { role: 'user', content: 'Extract: John is 30 and lives in NYC' }
-], {
-  schema: {
-    type: 'object',
-    properties: {
-      name: { type: 'string' },
-      age: { type: 'number' },
-      city: { type: 'string' }
-    },
-    required: ['name', 'age', 'city']
-  }
-})
-
-const person = JSON.parse(res.content)
-// { name: "John", age: 30, city: "NYC" }
-```
 
 ## Image Generation
 
 ```ts
 // OpenAI
-const result = await jisr.generateImage('openai/dall-e-3', {
-  prompt: 'A cat astronaut on Mars',
+const result = await jisr.generateImage('openai/gpt-image-1-mini', {
+  prompt: 'A solid blue square on white background',
   size: '1024x1024',
-  quality: 'hd',
+  quality: 'medium',
+  n: 1,
 })
-console.log(result.images[0].url)
-console.log(result.cost)
 
-// Gemini
-const result2 = await jisr.generateImage('gemini/imagen-3', {
+// Gemini (Nano Banana)
+const result2 = await jisr.generateImage('gemini/gemini-2.5-flash-image', {
   prompt: 'Watercolor painting of a forest',
-  n: 2,
 })
-for (const img of result2.images) {
-  console.log(img.base64 ? 'Got base64 data' : img.url)
-}
 ```
 
 ## Text-to-Speech
 
 ```ts
 // OpenAI
-const speech = await jisr.speak('openai/tts-1-hd', {
+const speech = await jisr.speak('openai/gpt-4o-mini-tts', {
   input: 'Hello from jisr!',
   voice: 'nova',
-  speed: 1.0,
 })
-// speech.audio is an ArrayBuffer
-// speech.contentType is 'audio/mpeg' etc.
-console.log(speech.cost)
 
 // Gemini
-const speech2 = await jisr.speak('gemini/gemini-2.0-flash', {
+const speech2 = await jisr.speak('gemini/gemini-2.5-flash-preview-tts', {
   input: 'Hello from jisr!',
-  voice: 'Kore',
 })
+
+// speech.audio is an ArrayBuffer
+// speech.contentType is 'audio/mpeg', 'audio/wav', etc.
 ```
 
 ## Cost & Usage Tracking
 
-Every request is tracked automatically. Call `getUsage()` for a session summary:
+Every request is tracked automatically:
 
 ```ts
 const jisr = createJisr()
 
-await jisr.chat('openai/gpt-4o', [{ role: 'user', content: 'Hi' }])
-await jisr.chat('anthropic/claude-sonnet-4-20250514', [{ role: 'user', content: 'Hi' }])
+await jisr.chat('openai/gpt-5-nano', [{ role: 'user', content: 'Hi' }])
+await jisr.chat('gemini/gemini-2.5-flash', [{ role: 'user', content: 'Hi' }])
 
 const usage = jisr.getUsage()
 console.log(usage.totalCost)               // Total $ across all requests
 console.log(usage.totalTokens)             // Total tokens
 console.log(usage.requestCount)            // 2
-console.log(usage.byProvider)              // { openai: { cost, tokens, requests }, anthropic: { ... } }
-console.log(usage.byModel)                 // { 'openai/gpt-4o': { ... }, ... }
+console.log(usage.byProvider)              // { openai: {...}, gemini: {...} }
+console.log(usage.byModel)                 // { 'openai/gpt-5-nano': {...}, ... }
 console.log(usage.averageTtft)             // Average time-to-first-token (ms)
 console.log(usage.averageTokensPerSecond)  // Average throughput
 
@@ -203,131 +225,120 @@ jisr.resetUsage() // Clear tracking
 
 ## Error Handling
 
-All errors extend `JisrError` and include `provider`, `model`, and `statusCode`:
+All errors extend `JisrError` with `provider`, `model`, and `statusCode`:
 
 ```ts
 import {
-  JisrError, AuthenticationError, RateLimitError,
+  AuthenticationError, RateLimitError,
   ContentFilterError, ContextLengthError,
   InvalidRequestError, ProviderError, ModelNotFoundError,
   isRetryable,
 } from 'jisr'
 
 try {
-  await jisr.chat('openai/gpt-4o', messages)
+  await jisr.chat('openai/gpt-5-nano', messages)
 } catch (err) {
   if (err instanceof RateLimitError) {
     console.log(`Rate limited by ${err.provider}, retry after ${err.retryAfter}s`)
   }
-  if (err instanceof ContextLengthError) {
-    console.log(`Max tokens: ${err.maxTokens}`)
-  }
   if (isRetryable(err)) {
-    // RateLimitError, ProviderError, network errors
-    // (these are already retried automatically per RetryConfig)
+    // RateLimitError, ProviderError — already retried per RetryConfig
   }
 }
 ```
 
-| Error                | Status | Retryable |
-|----------------------|--------|-----------|
-| `AuthenticationError`| 401    | No        |
-| `RateLimitError`     | 429    | Yes       |
-| `ContentFilterError` | 400    | No        |
-| `ContextLengthError` | 400    | No        |
-| `InvalidRequestError`| 400    | No        |
-| `ProviderError`      | 5xx    | Yes       |
-| `ModelNotFoundError` | -      | No        |
+| Error | Status | Retryable |
+|---|---|---|
+| `AuthenticationError` | 401 | No |
+| `RateLimitError` | 429 | Yes |
+| `ContentFilterError` | 400 | No |
+| `ContextLengthError` | 400 | No |
+| `InvalidRequestError` | 400 | No |
+| `ProviderError` | 5xx | Yes |
+| `ModelNotFoundError` | — | No |
 
 Retry defaults: 2 retries, 500ms initial delay, 2x backoff, 8s max delay.
 
 ## Configuration
 
 ```ts
-import { createJisr } from 'jisr'
-
 const jisr = createJisr({
-  // Provider-specific config
   providers: {
-    openai: {
-      apiKey: 'sk-...',          // Explicit key (highest priority)
-      baseUrl: 'https://...',    // Override base URL
-    },
+    openai: { apiKey: 'sk-...' },
     anthropic: { apiKey: '...' },
-    bedrock: {
-      region: 'us-east-1',
-      accessKeyId: '...',
-      secretAccessKey: '...',
-    },
+    bedrock: { region: 'us-east-1', accessKeyId: '...', secretAccessKey: '...' },
   },
-
-  // Default params for all chat requests
-  defaults: {
-    temperature: 0.7,
-    maxTokens: 2048,
-  },
-
-  // Retry config
-  retry: {
-    maxRetries: 3,
-    initialDelayMs: 1000,
-    maxDelayMs: 10000,
-    backoffMultiplier: 2,
-  },
-
-  // Custom env resolver (useful in edge runtimes / browsers)
-  envResolver: (key) => mySecretStore.get(key),
+  defaults: { temperature: 0.7, maxTokens: 2048 },
+  retry: { maxRetries: 3, initialDelayMs: 1000, maxDelayMs: 10000, backoffMultiplier: 2 },
+  envResolver: (key) => mySecretStore.get(key), // Custom env (edge/browser)
 })
 ```
 
-### API Key Resolution Order
-
-1. Explicit `apiKey` in `providers.<name>.apiKey`
-2. `JISR_<PROVIDER>_API_KEY` env var
-3. `<PROVIDER>_API_KEY` env var (e.g. `OPENAI_API_KEY`)
-
 ## Browser Usage
-
-Import from `jisr/browser` for a tree-shaken bundle suitable for client-side BYOK (bring your own key) use:
 
 ```ts
 import { createJisr } from 'jisr/browser'
 
 const jisr = createJisr({
-  providers: {
-    openai: { apiKey: userProvidedKey },
-  },
-  envResolver: () => undefined, // No process.env in browsers
+  providers: { openai: { apiKey: userProvidedKey } },
+  envResolver: () => undefined,
 })
-
-const res = await jisr.chat('openai/gpt-4o-mini', [
-  { role: 'user', content: 'Hello!' }
-])
 ```
+
+## Demo Playground
+
+A self-contained demo server + UI for testing all providers and capabilities:
+
+```bash
+npx tsx demo/server.ts
+# Open http://localhost:3456
+```
+
+Supports chat (with streaming), image generation, and TTS across 40+ models. Requires API keys in `.env`.
 
 ## Benchmark CLI
 
-Compare models side-by-side:
-
 ```bash
-# Basic comparison
-jisr-bench --models "openai/gpt-4o,anthropic/claude-sonnet-4-20250514" --prompt "Explain monads"
-
-# With streaming and multiple runs
+jisr-bench --models "openai/gpt-5-nano,gemini/gemini-2.5-flash" --prompt "Explain monads"
 jisr-bench --models "groq/llama-3.3-70b-versatile,cerebras/llama-3.3-70b" \
-  --prompt "Write a quicksort in Python" \
-  --stream --runs 3
+  --prompt "Write a quicksort" --stream --runs 3
 ```
 
-Output:
+```
+┌─────────────────────────┬──────┬───────┬─────────┬─────────┬────────┐
+│ Model                   │ TTFT │ Total │ Tok/sec │ Cost    │ Status │
+├─────────────────────────┼──────┼───────┼─────────┼─────────┼────────┤
+│ openai/gpt-5-nano       │ 210ms│ 0.8s  │ 142.3   │ $0.0001 │ OK     │
+│ gemini/gemini-2.5-flash │ 189ms│ 1.1s  │ 98.7    │ $0.0002 │ OK     │
+└─────────────────────────┴──────┴───────┴─────────┴─────────┴────────┘
+```
+
+## Architecture
 
 ```
-┌─────────────────────────────┬──────┬───────┬─────────┬─────────┬────────┐
-│ Model                       │ TTFT │ Total │ Tok/sec │ Cost    │ Status │
-├─────────────────────────────┼──────┼───────┼─────────┼─────────┼────────┤
-│ openai/gpt-4o               │ 312ms│ 1.2s  │ 85.3    │ $0.0021 │ OK     │
-│ anthropic/claude-sonnet-4-20250514  │ 445ms│ 1.8s  │ 62.1    │ $0.0018 │ OK     │
-└─────────────────────────────┴──────┴───────┴─────────┴─────────┴────────┘
+src/
+├── client.ts            # createJisr() entry point
+├── types.ts             # All TypeScript interfaces
+├── cost.ts              # Cost calculation engine
+├── pricing.json         # Model pricing database
+├── errors.ts            # Typed error hierarchy
+├── retry.ts             # Exponential backoff
+├── stream.ts            # SSE stream normalizer
+├── tracking.ts          # Usage tracking
+├── capabilities/
+│   ├── chat.ts          # Chat + streaming orchestration
+│   ├── image.ts         # Image generation
+│   └── speech.ts        # Text-to-speech
+├── providers/
+│   ├── registry.ts      # Provider routing
+│   ├── types.ts         # Adapter interface
+│   ├── openai-compatible.ts  # OpenAI, Groq, Cerebras, Mistral, OpenRouter
+│   ├── anthropic.ts     # Anthropic
+│   ├── gemini.ts        # Google Gemini
+│   └── bedrock.ts       # AWS Bedrock
+└── utils/
+    ├── env.ts           # API key resolution
+    └── sse.ts           # SSE parser
 ```
 
 ## License
